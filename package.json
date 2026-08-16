@@ -1,0 +1,38 @@
+{
+  "name": "restful-booker-api-automation",
+  "version": "1.0.0",
+  "description": "API automation framework for the Restful Booker API using Playwright, TypeScript and Cucumber/BDD.",
+  "main": "index.js",
+  "license": "ISC",
+  "type": "commonjs",
+  "scripts": {
+    "test": "cucumber-js",
+    "test:api": "cucumber-js",
+    "test:smoke": "cucumber-js --profile smoke",
+    "test:regression": "cucumber-js --profile regression",
+    "test:auth": "cucumber-js --tags \"@auth\"",
+    "test:booking": "cucumber-js --tags \"@booking\"",
+    "report": "node -e \"console.log('HTML report: ' + require('path').resolve('reports/cucumber-report.html'))\"",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cucumber/cucumber": "^11.2.0",
+    "@faker-js/faker": "^9.6.0",
+    "@playwright/test": "^1.62.1",
+    "@types/node": "^22.13.0",
+    "@typescript-eslint/eslint-plugin": "^8.24.0",
+    "@typescript-eslint/parser": "^8.24.0",
+    "cross-env": "^7.0.3",
+    "dotenv": "^16.4.7",
+    "eslint": "^9.20.0",
+    "eslint-config-prettier": "^9.1.0",
+    "prettier": "^3.5.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.7.3",
+    "zod": "^3.24.1"
+  }
+}
