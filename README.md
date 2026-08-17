@@ -58,6 +58,8 @@ npm run test:auth      # @auth tagged scenarios
 npm run test:booking   # @booking tagged scenarios
 ```
 
+Other useful scripts: `npm run typecheck`, `npm run lint`, `npm run format`, `npm run security:scan` (see [Security](#security)).
+
 `cucumber.js` defines `default`, `smoke` and `regression` profiles. Tags can also be combined ad hoc, e.g. `npx cucumber-js --tags "@booking and @negative"`.
 
 ## Reports
@@ -140,4 +142,14 @@ No endpoint strings, headers, or auth logic need to be duplicated — every new 
 
 ## CI/CD
 
-`.github/workflows/api-tests.yml` runs on push/PR: install → typecheck → lint → `test:regression` → upload `reports/` as a build artifact. Credentials are read from `secrets.API_USERNAME` / `secrets.API_PASSWORD` — nothing is hard-coded in the workflow file.
+`.github/workflows/api-tests.yml` runs on push/PR: install → **secret scan** → typecheck → lint → `test:regression` → upload `reports/` as a build artifact. Credentials are read from `secrets.API_USERNAME` / `secrets.API_PASSWORD` — nothing is hard-coded in the workflow file.
+
+## Security
+
+- **`.env` is gitignored** and never committed; only `.env.example` (with Restful Booker's own public demo credentials) is tracked. If this framework is ever pointed at a real environment, put real credentials only in `.env` and rotate anything that's accidentally committed — removing it from a later commit does not remove it from git history.
+- **Logs and reports never contain raw secrets.** `src/utils/sanitizer.ts` masks any field/header named `password`, `token`, `cookie`, or `authorization` (case-insensitively) before it reaches the console logger or a failed scenario's report attachment.
+- **[secretlint](https://github.com/secretlint/secretlint) scans for leaked credentials in two places:**
+  - A Husky `pre-commit` hook (`.husky/pre-commit`) runs `secretlint` against staged files and blocks the commit if it finds an AWS key, private key, GitHub/Slack/Stripe/npm token, basic-auth URL, etc. Hooks are installed automatically by `npm install` (via the `prepare` script).
+  - CI runs `npm run security:scan` (full-repo scan) as a required step before typecheck/lint/tests.
+  - Rules live in `.secretlintrc.json`; `.secretlintignore` excludes generated/vendored paths (`node_modules`, `reports`, `package-lock.json`, etc.) that aren't worth scanning.
+  - Run it manually any time with `npm run security:scan`.
