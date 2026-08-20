@@ -2,34 +2,39 @@ import { Given, When, Then } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
 import { BookingFactory } from '../../data/booking.factory';
 import { getDateRange } from '../../utils/date.utils';
-import { BookingIdResponse, CreateBookingResponse } from '../../api/models/booking.model';
-import { bookingIdsResponseSchema } from '../../api/schemas/booking.schema';
+import { Booking } from '../../api/models/booking.model';
+import { bookingIdsResponseSchema, createBookingResponseSchema } from '../../api/schemas/booking.schema';
 import { expectStatus, expectSchema } from '../../core/assertions';
-import { ApiResponse } from '../../core/api-response';
 import { ApiWorld } from '../../world/api-world';
+
+/**
+ * Creates the booking a filter scenario searches for, validating the setup
+ * response so a failed prerequisite fails here rather than as a confusing
+ * "booking not in results" assertion later.
+ */
+async function createTrackedBooking(world: ApiWorld, payload: Booking): Promise<void> {
+  const response = await world.bookingService.createBooking(payload);
+
+  expectStatus(response, 200);
+  const body = expectSchema(createBookingResponseSchema, response.body);
+
+  world.bookingId = body.bookingid;
+  world.booking = body.booking;
+  world.originalBooking = body.booking;
+  world.bookingRequest = payload;
+  world.trackBooking(body.bookingid);
+}
 
 Given(
   'a booking exists with firstname {string} and lastname {string}',
   async function (this: ApiWorld, firstname: string, lastname: string) {
-    const payload = BookingFactory.createValidBooking({ firstname, lastname });
-    const response = await this.bookingService.createBooking(payload);
-    const body = response.body as CreateBookingResponse;
-
-    this.bookingId = body.bookingid;
-    this.bookingRequest = payload;
-    this.createdBookingIds.push(body.bookingid);
+    await createTrackedBooking(this, BookingFactory.createValidBooking({ firstname, lastname }));
   },
 );
 
 Given('a booking exists with a known checkin and checkout date', async function (this: ApiWorld) {
   const bookingdates = getDateRange(300, 5);
-  const payload = BookingFactory.createValidBooking({ bookingdates });
-  const response = await this.bookingService.createBooking(payload);
-  const body = response.body as CreateBookingResponse;
-
-  this.bookingId = body.bookingid;
-  this.bookingRequest = payload;
-  this.createdBookingIds.push(body.bookingid);
+  await createTrackedBooking(this, BookingFactory.createValidBooking({ bookingdates }));
 });
 
 When('I search for booking IDs without any filter', async function (this: ApiWorld) {
@@ -53,33 +58,36 @@ When(
 
 When('I search for booking IDs with that checkin date', async function (this: ApiWorld) {
   this.response = await this.bookingService.getBookingIds({
-    checkin: this.bookingRequest!.bookingdates.checkin,
+    checkin: this.requireBookingRequest().bookingdates.checkin,
   });
 });
 
 When('I search for booking IDs with that checkout date', async function (this: ApiWorld) {
   this.response = await this.bookingService.getBookingIds({
-    checkout: this.bookingRequest!.bookingdates.checkout,
+    checkout: this.requireBookingRequest().bookingdates.checkout,
   });
 });
 
 When('I search for booking IDs within that checkin and checkout date range', async function (this: ApiWorld) {
-  const { checkin, checkout } = this.bookingRequest!.bookingdates;
+  const { checkin, checkout } = this.requireBookingRequest().bookingdates;
   this.response = await this.bookingService.getBookingIds({ checkin, checkout });
 });
 
+function returnedBookingIds(world: ApiWorld): number[] {
+  const response = world.requireResponse();
+  expectStatus(response, 200);
+  return expectSchema(bookingIdsResponseSchema, response.body).map((entry) => entry.bookingid);
+}
+
 Then('the response should contain a list of booking IDs', function (this: ApiWorld) {
-  expectStatus(this.response as ApiResponse<unknown>, 200);
-  const ids = expectSchema(bookingIdsResponseSchema, this.response!.body);
+  const ids = returnedBookingIds(this);
   expect(Array.isArray(ids)).toBe(true);
 });
 
 Then('the response should include the booking I created', function (this: ApiWorld) {
-  const ids = (this.response!.body as BookingIdResponse[]).map((entry) => entry.bookingid);
-  expect(ids).toContain(this.bookingId);
+  expect(returnedBookingIds(this)).toContain(this.requireBookingId());
 });
 
 Then('the response should not include the booking I created', function (this: ApiWorld) {
-  const ids = (this.response!.body as BookingIdResponse[]).map((entry) => entry.bookingid);
-  expect(ids).not.toContain(this.bookingId);
+  expect(returnedBookingIds(this)).not.toContain(this.requireBookingId());
 });

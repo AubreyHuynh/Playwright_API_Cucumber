@@ -2,7 +2,7 @@ import { Given, When, Then } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
 import { config } from '../config/config';
 import { expectStatus, expectSchema } from '../core/assertions';
-import { authSuccessSchema } from '../api/schemas/auth.schema';
+import { authSuccessSchema, authFailureSchema } from '../api/schemas/auth.schema';
 import { ApiWorld } from '../world/api-world';
 
 Given('I have valid API credentials', function (this: ApiWorld) {
@@ -31,13 +31,20 @@ When('I request an authentication token', async function (this: ApiWorld) {
 });
 
 Then('I should receive a valid authentication token', function (this: ApiWorld) {
-  expectStatus(this.authResponse!, 200);
-  const body = expectSchema(authSuccessSchema, this.authResponse!.body);
+  const response = this.requireAuthResponse();
+  expectStatus(response, 200);
+
+  const body = expectSchema(authSuccessSchema, response.body);
   expect(body.token.length).toBeGreaterThan(0);
 });
 
 Then('the request should be rejected with bad credentials', function (this: ApiWorld) {
-  expectStatus(this.authResponse!, 200);
-  expect(this.authResponse!.body.token, 'Expected no token to be issued').toBeUndefined();
-  expect(this.authResponse!.body.reason, 'Expected a rejection reason').toBeTruthy();
+  const response = this.requireAuthResponse();
+  // Restful Booker answers 200 for rejected credentials; the failure is carried
+  // in the body, so the failure contract is what has to be validated.
+  expectStatus(response, 200);
+
+  const body = expectSchema(authFailureSchema, response.body);
+  expect(body.reason, 'Expected a rejection reason').toBeTruthy();
+  expect(response.body.token, 'Expected no token to be issued').toBeUndefined();
 });

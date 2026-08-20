@@ -19,6 +19,21 @@ export interface CreateBookingResponse {
   booking: Booking;
 }
 
+/**
+ * Restful Booker does not reject a non-numeric `totalprice`; it stores the
+ * booking and returns `null` for that field. The malformed shape gets its
+ * own model so the well-formed `Booking` contract stays honest — a `Booking`
+ * always has a numeric price.
+ */
+export interface BookingWithDiscardedPrice extends Omit<Booking, 'totalprice'> {
+  totalprice: null;
+}
+
+export interface CreateBookingWithDiscardedPriceResponse {
+  bookingid: number;
+  booking: BookingWithDiscardedPrice;
+}
+
 export type UpdateBookingRequest = Booking;
 
 export type PartialUpdateBookingRequest = Partial<Booking>;

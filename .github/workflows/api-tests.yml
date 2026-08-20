@@ -17,13 +17,17 @@ jobs:
       API_USERNAME: ${{ secrets.API_USERNAME }}
       API_PASSWORD: ${{ secrets.API_PASSWORD }}
       API_TIMEOUT: '30000'
-      LOG_LEVEL: info
+      # Keep CI output readable: request/response bodies are only needed when
+      # investigating a failure, and the failing scenario attaches them anyway.
+      LOG_LEVEL: warn
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: lts/*
+          # Pinned to a major version so the runtime cannot drift under the
+          # suite when a new LTS is promoted.
+          node-version: '22'
           cache: npm
 
       - name: Install dependencies
@@ -38,8 +42,13 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Check formatting
+        run: npm run format:check
+
+      # The full suite, not a tag subset: filtering on @regression silently
+      # skipped every scenario tagged only @smoke.
       - name: Run API tests
-        run: npm run test:regression
+        run: npm run test:ci
 
       - name: Upload test reports
         if: ${{ !cancelled() }}

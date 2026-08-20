@@ -7,5 +7,5 @@ When('I check the API health status', async function (this: ApiWorld) {
 });
 
 Then('the API should report that it is healthy', function (this: ApiWorld) {
-  expectStatus(this.response!, 201);
+  expectStatus(this.requireResponse(), 201);
 });

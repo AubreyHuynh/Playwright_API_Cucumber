@@ -19,6 +19,20 @@ export const createBookingResponseSchema = z.object({
   booking: bookingSchema,
 });
 
+/**
+ * Contract for the documented quirk where Restful Booker accepts a
+ * non-numeric total price and stores `null` instead. Kept separate from
+ * `bookingSchema` so the happy-path contract is not loosened to fit it.
+ */
+export const bookingWithDiscardedPriceSchema = bookingSchema.extend({
+  totalprice: z.null(),
+});
+
+export const createBookingWithDiscardedPriceResponseSchema = z.object({
+  bookingid: z.number(),
+  booking: bookingWithDiscardedPriceSchema,
+});
+
 export const bookingIdsResponseSchema = z.array(
   z.object({
     bookingid: z.number(),

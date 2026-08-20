@@ -37,8 +37,8 @@ cp .env.example .env
 
 Then fill in the values (Restful Booker's public demo credentials are used by default):
 
-| Variable       | Description                                   |
-|----------------|------------------------------------------------|
+| Variable       | Description                                     |
+| -------------- | ----------------------------------------------- |
 | `ENV`          | Logical environment name (e.g. `qa`, `staging`) |
 | `BASE_URL`     | API base URL                                    |
 | `API_USERNAME` | Username used to obtain an auth token           |
@@ -51,16 +51,22 @@ Missing or invalid required variables cause the suite to fail immediately with a
 ## Running Tests
 
 ```bash
-npm test               # everything
-npm run test:smoke     # @smoke tagged scenarios — one per endpoint, fast confidence check
-npm run test:regression# @regression tagged scenarios — full positive/negative coverage
-npm run test:auth      # @auth tagged scenarios
-npm run test:booking   # @booking tagged scenarios
+npm test                # everything (runs typecheck first)
+npm run test:ci         # everything, with one retry — the profile CI uses
+npm run test:parallel   # everything across 4 workers
+npm run test:smoke      # @smoke tagged scenarios — one per endpoint, fast confidence check
+npm run test:regression # @regression tagged scenarios — full positive/negative coverage
+npm run test:auth       # @auth tagged scenarios
+npm run test:booking    # @booking tagged scenarios
 ```
 
-Other useful scripts: `npm run typecheck`, `npm run lint`, `npm run format`, `npm run security:scan` (see [Security](#security)).
+`npm run verify` runs the full local gate in one command: typecheck → lint → format check → secret scan → tests. Individual scripts (`npm run typecheck`, `npm run lint`, `npm run format`, `npm run format:check`, `npm run security:scan`) are available too.
 
-`cucumber.js` defines `default`, `smoke` and `regression` profiles. Tags can also be combined ad hoc, e.g. `npx cucumber-js --tags "@booking and @negative"`.
+`cucumber.js` defines `default`, `smoke`, `regression`, `ci` and `parallel` profiles. Tags can also be combined ad hoc, e.g. `npx cucumber-js --tags "@booking and @negative"`.
+
+Note that `ts-node` runs in `transpileOnly` mode for speed, so a test run does not type-check on its own — that is why `npm test` is wired to run `npm run typecheck` first via `pretest`.
+
+`test:smoke` and `test:regression` are deliberate subsets. Any gate that is meant to cover everything (CI included) runs the untagged suite, because a scenario carrying only one of the two tags would otherwise be skipped silently.
 
 ## Reports
 
@@ -119,7 +125,13 @@ reports/                         Generated test reports (gitignored)
 
 **Response handling.** `ApiClient` never throws on non-2xx responses — it returns an `ApiResponse<T>` so tests can assert expected negative behavior. It only throws `ApiRequestError` for genuine infrastructure failures (network errors, timeouts).
 
-**Test independence & cleanup.** Every scenario that needs a booking creates its own via `Given a booking exists` (or a more specific variant) — nothing depends on execution order or another scenario's data. Booking IDs created during a scenario are tracked on `ApiWorld.createdBookingIds` and deleted in the `After` hook; cleanup failures are logged but never overwrite the scenario's actual pass/fail result.
+**Test independence & cleanup.** Every scenario that needs a booking creates its own via `Given a booking exists` (or a more specific variant) — nothing depends on execution order or another scenario's data. Booking IDs created during a scenario are tracked on `ApiWorld.createdBookingIds` and deleted in the `After` hook; the cleanup `DELETE` status is checked, so a cleanup that silently failed is reported as a warning instead of being logged as a success. A scenario that deletes its own booking drops the ID via `ApiWorld.forgetBooking()` so cleanup never issues a second delete. Cleanup failures are logged but never overwrite the scenario's actual pass/fail result.
+
+**"Does not exist" is created, not guessed.** `Given a booking ID that does not exist` creates a booking and immediately deletes it, then runs the scenario against that ID. A hard-coded "large" ID would be flaky: the public Restful Booker instance is shared, so any ID can be taken by another client at any time.
+
+**Contract validation.** Every success response is validated against a Zod schema (`src/api/schemas/`) rather than cast to a TypeScript type — a cast asserts nothing at runtime. This includes prerequisite steps: `Given a booking exists` validates status and schema so a broken setup fails on the `Given` with a clear message instead of surfacing as a confusing assertion failure later. Where the API's real behavior does not fit the happy-path contract — a non-numeric `totalprice` coming back as `null` — that response gets its own model and schema (`CreateBookingWithDiscardedPriceResponse`) instead of loosening `Booking`.
+
+**Failing on missing state.** Scenario state on `ApiWorld` is optional by nature, so steps read it through `require*()` accessors (`requireResponse()`, `requireBookingId()`, …) instead of non-null assertions (`!`). A missing prerequisite then fails with a sentence explaining what is missing rather than a bare `TypeError`.
 
 **Restful Booker's known quirks.** The live API doesn't always behave like an idealized REST service — e.g. `POST /booking` returns `500` for missing required fields rather than `400`, coerces an invalid `totalprice` type to `null` and still returns `200`, `PUT`/`DELETE` on a non-existent booking returns `405` rather than `404`, and a successful `DELETE` returns `201` with the body `Created`. These behaviors were verified against the live API and are captured explicitly in the relevant `.feature` files (see the `@negative` scenarios and their comments) rather than papered over with idealized assumptions.
 
@@ -142,14 +154,16 @@ No endpoint strings, headers, or auth logic need to be duplicated — every new 
 
 ## CI/CD
 
-`.github/workflows/api-tests.yml` runs on push/PR: install → **secret scan** → typecheck → lint → `test:regression` → upload `reports/` as a build artifact. Credentials are read from `secrets.API_USERNAME` / `secrets.API_PASSWORD` — nothing is hard-coded in the workflow file.
+`.github/workflows/api-tests.yml` runs on push/PR: install → **secret scan** → typecheck → lint → format check → `test:ci` (the whole suite, one retry) → upload `reports/` as a build artifact. Credentials are read from `secrets.API_USERNAME` / `secrets.API_PASSWORD` — nothing is hard-coded in the workflow file.
+
+Node is pinned to a major version rather than `lts/*` so the runtime cannot drift under the suite, and CI runs at `LOG_LEVEL=warn` to keep the output readable — a failing scenario still attaches its full request/response to the report.
 
 ## Security
 
 - **`.env` is gitignored** and never committed; only `.env.example` (with Restful Booker's own public demo credentials) is tracked. If this framework is ever pointed at a real environment, put real credentials only in `.env` and rotate anything that's accidentally committed — removing it from a later commit does not remove it from git history.
 - **Logs and reports never contain raw secrets.** `src/utils/sanitizer.ts` masks any field/header named `password`, `token`, `cookie`, or `authorization` (case-insensitively) before it reaches the console logger or a failed scenario's report attachment.
 - **[secretlint](https://github.com/secretlint/secretlint) scans for leaked credentials in two places:**
-  - A Husky `pre-commit` hook (`.husky/pre-commit`) runs `secretlint` against staged files and blocks the commit if it finds an AWS key, private key, GitHub/Slack/Stripe/npm token, basic-auth URL, etc. Hooks are installed automatically by `npm install` (via the `prepare` script).
+  - A Husky `pre-commit` hook (`.husky/pre-commit`) runs `secretlint` against staged files and blocks the commit if it finds an AWS key, private key, GitHub/Slack/Stripe/npm token, basic-auth URL, etc. It also runs `prettier --check` on those same files, so the formatting gate CI enforces fails locally first. Hooks are installed automatically by `npm install` (via the `prepare` script).
   - CI runs `npm run security:scan` (full-repo scan) as a required step before typecheck/lint/tests.
   - Rules live in `.secretlintrc.json`; `.secretlintignore` excludes generated/vendored paths (`node_modules`, `reports`, `package-lock.json`, etc.) that aren't worth scanning.
   - Run it manually any time with `npm run security:scan`.

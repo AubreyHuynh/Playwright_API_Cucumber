@@ -10,6 +10,9 @@ import { config } from '../config/config';
 import { logger } from '../utils/logger';
 import { maskSensitive } from '../utils/sanitizer';
 
+/** Restful Booker answers a successful DELETE with 201 Created rather than 200/204. */
+const DELETE_SUCCESS_STATUS = 201;
+
 BeforeAll(async function () {
   logger.info(`Starting API test run against ${config.baseUrl} [env=${config.env}]`);
 });
@@ -43,16 +46,31 @@ AfterAll(async function () {
   logger.info('API test run complete.');
 });
 
+/**
+ * Deletes every booking the scenario created. The DELETE status is checked so
+ * a cleanup that silently failed is reported as a warning instead of being
+ * logged as a successful delete — otherwise leaked test data goes unnoticed.
+ */
 async function cleanupCreatedBookings(world: ApiWorld): Promise<void> {
   for (const id of world.createdBookingIds) {
     try {
-      await world.bookingService.deleteBooking(id);
-      logger.debug(`Cleanup: deleted test booking ${id}`);
+      const response = await world.bookingService.deleteBooking(id);
+
+      if (response.status === DELETE_SUCCESS_STATUS) {
+        logger.debug(`Cleanup: deleted test booking ${id}`);
+      } else {
+        logger.warn(
+          `Cleanup: test booking ${id} may still exist — DELETE returned ${response.status}: ` +
+            `${JSON.stringify(response.body)}`,
+        );
+      }
     } catch (error) {
       // Cleanup failures are logged, never allowed to mask the scenario's own result.
       logger.warn(`Cleanup: failed to delete test booking ${id}: ${(error as Error).message}`);
     }
   }
+
+  world.createdBookingIds = [];
 }
 
 function attachFailureDebugInfo(world: ApiWorld, scenarioName: string): void {
