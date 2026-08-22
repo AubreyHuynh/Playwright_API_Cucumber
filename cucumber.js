@@ -9,7 +9,6 @@ const common = [
   '--require src/hooks/**/*.ts',
   '--require src/step-definitions/**/*.ts',
   '--format progress-bar',
-  '--format html:reports/cucumber-report.html',
   '--format json:reports/cucumber-report.json',
   '--format junit:reports/junit-report.xml',
 ].join(' ');

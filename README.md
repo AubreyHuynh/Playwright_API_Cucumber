@@ -70,13 +70,21 @@ Note that `ts-node` runs in `transpileOnly` mode for speed, so a test run does n
 
 ## Reports
 
-Every run writes three formats to `reports/` (gitignored — regenerated per run, safe for CI to publish as an artifact):
+Every run writes to `reports/` (gitignored — regenerated per run, safe for CI to publish as an artifact):
 
-- `reports/cucumber-report.html` — human-readable report
 - `reports/cucumber-report.json` — machine-readable source of truth
 - `reports/junit-report.xml` — for CI test-result integrations
+- `reports/Report-DD-MM-YYYY-HH-MM-SS-mmm.html` — interactive HTML report (see below); the timestamp is UTC, and each run writes a new file rather than overwriting the previous one
 
-Run `npm run report` to print the path to the HTML report. Failed scenarios get a JSON attachment with the last request/response (status, sanitized headers, sanitized body, duration) to speed up debugging — tokens, passwords and cookies are always masked, in both logs and reports.
+Failed scenarios get a JSON attachment with the last request/response (status, sanitized headers, sanitized body, duration) to speed up debugging — tokens, passwords and cookies are always masked, in both logs and reports.
+
+### HTML report
+
+`npm run report` turns `reports/cucumber-report.json` into `reports/Report-<DD-MM-YYYY-HH-MM-SS-mmm>.html` (UTC timestamp) — an interactive report (search, filters, per-scenario Gherkin step timelines) built on [`playwright-smart-reporter`](https://github.com/qa-gary-parker/playwright-smart-reporter). `npm test` and `npm run test:ci` generate it automatically (`posttest` / chained into the CI profile); the other `test:*` profiles don't, since they're meant to be fast — run `npm run report` afterwards if you want the HTML for one of those.
+
+`playwright-smart-reporter` implements `@playwright/test`'s `Reporter` interface (`onBegin`/`onTestEnd`/`onEnd`, driven by that runner's own `TestCase`/`TestResult` objects), and this project's test _runner_ is Cucumber — Playwright is only used as the HTTP client (`APIRequestContext`). So instead of registering it as a `reporter` (which needs a real `@playwright/test` run to drive it), `src/reporting/generate-smart-report.ts` maps Cucumber's own JSON output into the shape the package's report expects and calls its HTML generator directly. That generator (and the icon set the theme menu uses) aren't part of the package's public API — only `.` and `./quarantine` are declared in its `package.json` `exports` — so `src/reporting/generate-smart-report.ts` resolves them by filesystem path instead of package specifier. This means it depends on the package's internal file layout, not just its public API: an upstream update could rename or restructure those internals without bumping a major version.
+
+Upstream's live theme switcher ships nine choices (System, Light, Dark, Ocean, Sunset, Dracula, Cyberpunk, Forest, Rose), and treats "High Contrast" only as a static preset baked in at generation time rather than a runtime toggle. `src/reporting/smart-report-theme.ts` rewrites the generated menu/script/CSS so the report only offers **System, Light, Dark, and High Contrast**, all switchable at runtime, using upstream's own high-contrast color values (just re-scoped so they apply per-theme instead of unconditionally).
 
 ## Project Structure
 
@@ -108,6 +116,11 @@ src/
     errors.ts                    ConfigurationError, ApiRequestError, SchemaValidationError, AuthenticationError
   data/booking.factory.ts        BookingBuilder + BookingFactory (Faker-backed test data)
   hooks/hooks.ts                 Before/After: context setup, cleanup, failure attachments
+  reporting/                     Cucumber JSON -> playwright-smart-reporter HTML (see Reports)
+    generate-smart-report.ts     Entry point (npm run report)
+    map-cucumber-to-smart-report.ts  Cucumber JSON -> the reporter's TestResultData shape
+    smart-report-theme.ts        Restricts the theme menu to System/Light/Dark/High Contrast
+    cucumber-report.types.ts     Minimal types for Cucumber's --format json output
   step-definitions/              Thin Cucumber steps, one file per feature area
   utils/
     date.utils.ts                Relative date generation (never a fixed, staling date)
