@@ -58,18 +58,18 @@ When(
 
 When('I search for booking IDs with that checkin date', async function (this: ApiWorld) {
   this.response = await this.bookingService.getBookingIds({
-    checkin: this.requireBookingRequest().bookingdates.checkin,
+    checkin: this.requireValidBookingRequest().bookingdates.checkin,
   });
 });
 
 When('I search for booking IDs with that checkout date', async function (this: ApiWorld) {
   this.response = await this.bookingService.getBookingIds({
-    checkout: this.requireBookingRequest().bookingdates.checkout,
+    checkout: this.requireValidBookingRequest().bookingdates.checkout,
   });
 });
 
 When('I search for booking IDs within that checkin and checkout date range', async function (this: ApiWorld) {
-  const { checkin, checkout } = this.requireBookingRequest().bookingdates;
+  const { checkin, checkout } = this.requireValidBookingRequest().bookingdates;
   this.response = await this.bookingService.getBookingIds({ checkin, checkout });
 });
 

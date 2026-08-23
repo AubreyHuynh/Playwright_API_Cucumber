@@ -9,9 +9,7 @@ import { TokenManager } from '../core/token-manager';
 import { config } from '../config/config';
 import { logger } from '../utils/logger';
 import { maskSensitive } from '../utils/sanitizer';
-
-/** Restful Booker answers a successful DELETE with 201 Created rather than 200/204. */
-const DELETE_SUCCESS_STATUS = 201;
+import { DELETE_SUCCESS_STATUS } from '../api/api.constants';
 
 BeforeAll(async function () {
   logger.info(`Starting API test run against ${config.baseUrl} [env=${config.env}]`);

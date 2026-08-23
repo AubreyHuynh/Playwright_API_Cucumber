@@ -3,8 +3,7 @@ import { BookingFactory } from '../../data/booking.factory';
 import { bookingSchema } from '../../api/schemas/booking.schema';
 import { expectStatus, expectSchema, expectBookingToMatch } from '../../core/assertions';
 import { ApiWorld } from '../../world/api-world';
-
-const INVALID_TOKEN = 'this-token-does-not-exist';
+import { INVALID_TOKEN } from '../../api/api.constants';
 
 Given('I have new booking information to replace it with', function (this: ApiWorld) {
   this.bookingRequest = BookingFactory.createValidBooking();
@@ -13,14 +12,14 @@ Given('I have new booking information to replace it with', function (this: ApiWo
 When('I update the booking using a valid authentication token', async function (this: ApiWorld) {
   this.response = await this.bookingService.updateBooking(
     this.requireBookingId(),
-    this.requireBookingRequest(),
+    this.requireValidBookingRequest(),
   );
 });
 
 When('I update the booking using an invalid authentication token', async function (this: ApiWorld) {
   this.response = await this.bookingService.updateBooking(
     this.requireBookingId(),
-    this.requireBookingRequest(),
+    this.requireValidBookingRequest(),
     INVALID_TOKEN,
   );
 });
@@ -28,7 +27,7 @@ When('I update the booking using an invalid authentication token', async functio
 When('I update the booking without providing authentication', async function (this: ApiWorld) {
   this.response = await this.bookingService.updateBooking(
     this.requireBookingId(),
-    this.requireBookingRequest(),
+    this.requireValidBookingRequest(),
     null,
   );
 });
@@ -42,7 +41,7 @@ Then('the booking should be updated successfully', function (this: ApiWorld) {
 });
 
 Then('the updated booking should contain the new information', function (this: ApiWorld) {
-  expectBookingToMatch(this.requireBooking(), this.requireBookingRequest());
+  expectBookingToMatch(this.requireBooking(), this.requireValidBookingRequest());
 });
 
 Then('the update should be forbidden', function (this: ApiWorld) {

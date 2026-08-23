@@ -22,8 +22,4 @@ export class TokenManager {
     }
     return this.tokenPromise;
   }
-
-  reset(): void {
-    this.tokenPromise = null;
-  }
 }

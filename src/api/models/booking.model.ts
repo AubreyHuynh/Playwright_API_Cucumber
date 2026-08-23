@@ -14,6 +14,16 @@ export interface Booking {
 
 export type CreateBookingRequest = Booking;
 
+/**
+ * Negative create-booking scenarios deliberately send malformed payloads to
+ * document Restful Booker's behavior. Keep that input shape separate from the
+ * valid `Booking` contract so response models and positive test data remain
+ * strongly typed.
+ */
+export type InvalidCreateBookingRequest = Partial<Record<keyof Booking, unknown>>;
+
+export type CreateBookingPayload = CreateBookingRequest | InvalidCreateBookingRequest;
+
 export interface CreateBookingResponse {
   bookingid: number;
   booking: Booking;

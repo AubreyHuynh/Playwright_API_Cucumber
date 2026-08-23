@@ -3,9 +3,7 @@ import { BookingFactory } from '../../data/booking.factory';
 import { createBookingResponseSchema } from '../../api/schemas/booking.schema';
 import { expectStatus, expectSchema } from '../../core/assertions';
 import { ApiWorld } from '../../world/api-world';
-
-/** Restful Booker answers a successful DELETE with 201 Created rather than 200/204. */
-const DELETE_SUCCESS_STATUS = 201;
+import { DELETE_SUCCESS_STATUS } from '../../api/api.constants';
 
 /**
  * Shared prerequisite steps used across the get/update/patch/delete

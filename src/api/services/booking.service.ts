@@ -7,7 +7,7 @@ import {
   Booking,
   BookingFilter,
   BookingIdResponse,
-  CreateBookingRequest,
+  CreateBookingPayload,
   CreateBookingResponse,
   PartialUpdateBookingRequest,
   UpdateBookingRequest,
@@ -42,7 +42,7 @@ export class BookingService {
     });
   }
 
-  async createBooking(payload: CreateBookingRequest): Promise<ApiResponse<CreateBookingResponse>> {
+  async createBooking(payload: CreateBookingPayload): Promise<ApiResponse<CreateBookingResponse>> {
     return this.apiClient.post<CreateBookingResponse>(Endpoints.bookings, {
       headers: HeaderFactory.jsonHeaders(),
       data: payload,
