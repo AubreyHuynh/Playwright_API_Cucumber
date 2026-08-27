@@ -62,7 +62,7 @@ npm run test:booking    # @booking tagged scenarios
 
 `npm run verify` runs the full local gate in one command: typecheck → lint → format check → secret scan → tests. Individual scripts (`npm run typecheck`, `npm run lint`, `npm run format`, `npm run format:check`, `npm run security:scan`) are available too.
 
-`cucumber.js` defines `default`, `smoke`, `regression`, `ci` and `parallel` profiles. Tags can also be combined ad hoc, e.g. `npx cucumber-js --tags "@booking and @negative"`.
+`cucumber.js` defines `default`, `smoke`, `regression`, `ci`, `parallel`, and `report-demo` profiles. Tags can also be combined ad hoc, e.g. `npx cucumber-js --tags "@booking and @negative"`.
 
 Note that `ts-node` runs in `transpileOnly` mode for speed, so a test run does not type-check on its own — that is why `npm test` is wired to run `npm run typecheck` first via `pretest`.
 
@@ -70,17 +70,20 @@ Note that `ts-node` runs in `transpileOnly` mode for speed, so a test run does n
 
 ## Reports
 
-Every run writes to `reports/` (gitignored — regenerated per run, safe for CI to publish as an artifact):
+Every run writes to `reports/`. Raw and timestamped artifacts are ignored, while the stable public report is tracked:
 
 - `reports/cucumber-report.json` — machine-readable source of truth
 - `reports/junit-report.xml` — for CI test-result integrations
 - `reports/Report-DD-MM-YYYY-HH-MM-SS-mmm.html` — interactive HTML report (see below); the timestamp is UTC, and each run writes a new file rather than overwriting the previous one
+- `reports/index.html` — latest publishable HTML report, tracked for GitHub Pages
 
 Failed scenarios get a JSON attachment with the last request/response (status, sanitized headers, sanitized body, duration) to speed up debugging — tokens, passwords and cookies are always masked, in both logs and reports.
 
 ### HTML report
 
-`npm run report` turns `reports/cucumber-report.json` into `reports/Report-<DD-MM-YYYY-HH-MM-SS-mmm>.html` (UTC timestamp) — an interactive report (search, filters, per-scenario Gherkin step timelines) built on [`playwright-smart-reporter`](https://github.com/qa-gary-parker/playwright-smart-reporter). `npm test` and `npm run test:ci` generate it automatically (`posttest` / chained into the CI profile); the other `test:*` profiles don't, since they're meant to be fast — run `npm run report` afterwards if you want the HTML for one of those.
+`npm run report` turns `reports/cucumber-report.json` into both a timestamped HTML file and `reports/index.html` — an interactive report (search, filters, per-scenario Gherkin step timelines) built on [`playwright-smart-reporter`](https://github.com/qa-gary-parker/playwright-smart-reporter). `npm test` and `npm run test:ci` generate it automatically (`posttest` / chained into the CI profile); the other `test:*` profiles don't, since they're meant to be fast — run `npm run report` afterwards if you want the HTML for one of those.
+
+`npm run report:demo` runs three isolated synthetic scenarios and generates a report containing one passed, one failed, and one skipped result. These scenarios are tagged `@report-demo` and excluded from normal and CI profiles. Once GitHub Pages is configured to use GitHub Actions, the tracked report is published at [aubreyhuynh.github.io/Playwright_API_Cucumber](https://aubreyhuynh.github.io/Playwright_API_Cucumber/).
 
 `playwright-smart-reporter` implements `@playwright/test`'s `Reporter` interface (`onBegin`/`onTestEnd`/`onEnd`, driven by that runner's own `TestCase`/`TestResult` objects), and this project's test _runner_ is Cucumber — Playwright is only used as the HTTP client (`APIRequestContext`). So instead of registering it as a `reporter` (which needs a real `@playwright/test` run to drive it), `src/reporting/generate-smart-report.ts` maps Cucumber's own JSON output into the shape the package's report expects and calls its HTML generator directly. That generator (and the icon set the theme menu uses) aren't part of the package's public API — only `.` and `./quarantine` are declared in its `package.json` `exports` — so `src/reporting/generate-smart-report.ts` resolves them by filesystem path instead of package specifier. This means it depends on the package's internal file layout, not just its public API: an upstream update could rename or restructure those internals without bumping a major version.
 
@@ -128,8 +131,9 @@ src/
     sanitizer.ts                 Masks passwords/tokens/cookies before they're logged
   world/api-world.ts             Per-scenario state (ApiWorld)
 
-.github/workflows/api-tests.yml  CI pipeline
-reports/                         Generated test reports (gitignored)
+.github/workflows/api-tests.yml          CI pipeline
+.github/workflows/publish-api-report.yml GitHub Pages report deployment
+reports/index.html                       Tracked publishable report
 ```
 
 ## Design Notes
@@ -168,6 +172,8 @@ No endpoint strings, headers, or auth logic need to be duplicated — every new 
 ## CI/CD
 
 `.github/workflows/api-tests.yml` runs on push/PR: install → **secret scan** → typecheck → lint → format check → `test:ci` (the whole suite, one retry) → upload `reports/` as a build artifact. Credentials are read from `secrets.API_USERNAME` / `secrets.API_PASSWORD` — nothing is hard-coded in the workflow file.
+
+`.github/workflows/publish-api-report.yml` deploys `reports/index.html` to GitHub Pages whenever that file changes on `main`, and also supports manual dispatch.
 
 Node is pinned to a major version rather than `lts/*` so the runtime cannot drift under the suite, and CI runs at `LOG_LEVEL=warn` to keep the output readable — a failing scenario still attaches its full request/response to the report.
 

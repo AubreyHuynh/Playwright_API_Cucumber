@@ -18,7 +18,14 @@ function scenarioStatus(steps: CucumberStep[]): TestResultData['status'] {
   const statuses = steps.map((s) => s.result?.status);
   if (statuses.includes('failed')) return 'failed';
   if (statuses.includes('ambiguous') || statuses.includes('undefined')) return 'failed';
-  if (statuses.every((s) => s === 'skipped' || s === 'pending')) return 'skipped';
+
+  const scenarioStatuses = steps.filter((step) => !step.hidden).map((step) => step.result?.status);
+  if (
+    scenarioStatuses.length > 0 &&
+    scenarioStatuses.every((status) => status === 'skipped' || status === 'pending')
+  ) {
+    return 'skipped';
+  }
   return 'passed';
 }
 

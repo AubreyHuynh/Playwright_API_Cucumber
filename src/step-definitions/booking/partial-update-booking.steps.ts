@@ -1,8 +1,8 @@
 import { When, Then } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
 import { ApiWorld } from '../../world/api-world';
+import { INVALID_TOKEN } from '../../api/api.constants';
 
-const INVALID_TOKEN = 'this-token-does-not-exist';
 const NEW_FIRSTNAME = 'Updated';
 const NEW_TOTAL_PRICE = 999;
 

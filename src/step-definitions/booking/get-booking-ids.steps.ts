@@ -1,29 +1,13 @@
-import { Given, When, Then } from '@cucumber/cucumber';
+import { DataTable, Given, When, Then } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
 import { BookingFactory } from '../../data/booking.factory';
 import { getDateRange } from '../../utils/date.utils';
-import { Booking } from '../../api/models/booking.model';
-import { bookingIdsResponseSchema, createBookingResponseSchema } from '../../api/schemas/booking.schema';
+import { bookingIdsResponseSchema } from '../../api/schemas/booking.schema';
 import { expectStatus, expectSchema } from '../../core/assertions';
+import { buildQueryParams } from '../../api/query-params/query-param.builder';
+import { QueryParamValue } from '../../api/query-params/query-param.types';
 import { ApiWorld } from '../../world/api-world';
-
-/**
- * Creates the booking a filter scenario searches for, validating the setup
- * response so a failed prerequisite fails here rather than as a confusing
- * "booking not in results" assertion later.
- */
-async function createTrackedBooking(world: ApiWorld, payload: Booking): Promise<void> {
-  const response = await world.bookingService.createBooking(payload);
-
-  expectStatus(response, 200);
-  const body = expectSchema(createBookingResponseSchema, response.body);
-
-  world.bookingId = body.bookingid;
-  world.booking = body.booking;
-  world.originalBooking = body.booking;
-  world.bookingRequest = payload;
-  world.trackBooking(body.bookingid);
-}
+import { createTrackedBooking } from './booking-common.steps';
 
 Given(
   'a booking exists with firstname {string} and lastname {string}',
@@ -56,20 +40,27 @@ When(
   },
 );
 
+When('I search for booking IDs with query parameters', async function (this: ApiWorld, table: DataTable) {
+  const params = buildQueryParams(table.hashes(), {
+    resolveValue: (name) => resolveBookingQueryValue(this, name),
+  });
+  this.response = await this.bookingService.getBookingIds(params);
+});
+
 When('I search for booking IDs with that checkin date', async function (this: ApiWorld) {
   this.response = await this.bookingService.getBookingIds({
-    checkin: this.requireBookingRequest().bookingdates.checkin,
+    checkin: this.requireValidBookingRequest().bookingdates.checkin,
   });
 });
 
 When('I search for booking IDs with that checkout date', async function (this: ApiWorld) {
   this.response = await this.bookingService.getBookingIds({
-    checkout: this.requireBookingRequest().bookingdates.checkout,
+    checkout: this.requireValidBookingRequest().bookingdates.checkout,
   });
 });
 
 When('I search for booking IDs within that checkin and checkout date range', async function (this: ApiWorld) {
-  const { checkin, checkout } = this.requireBookingRequest().bookingdates;
+  const { checkin, checkout } = this.requireValidBookingRequest().bookingdates;
   this.response = await this.bookingService.getBookingIds({ checkin, checkout });
 });
 
@@ -91,3 +82,31 @@ Then('the response should include the booking I created', function (this: ApiWor
 Then('the response should not include the booking I created', function (this: ApiWorld) {
   expect(returnedBookingIds(this)).not.toContain(this.requireBookingId());
 });
+
+function resolveBookingQueryValue(world: ApiWorld, name: string): QueryParamValue {
+  const booking = world.requireBooking();
+
+  switch (name) {
+    case 'booking.id':
+    case 'bookingId':
+      return world.requireBookingId();
+    case 'booking.firstname':
+      return booking.firstname;
+    case 'booking.lastname':
+      return booking.lastname;
+    case 'booking.totalprice':
+      return booking.totalprice;
+    case 'booking.depositpaid':
+      return booking.depositpaid;
+    case 'booking.additionalneeds':
+      return booking.additionalneeds;
+    case 'booking.bookingdates.checkin':
+    case 'bookingdates.checkin':
+      return booking.bookingdates.checkin;
+    case 'booking.bookingdates.checkout':
+    case 'bookingdates.checkout':
+      return booking.bookingdates.checkout;
+    default:
+      throw new Error(`Unsupported query parameter token "{{${name}}}".`);
+  }
+}

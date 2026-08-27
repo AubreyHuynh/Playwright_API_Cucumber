@@ -11,6 +11,7 @@ import { restrictThemeOptions } from './smart-report-theme';
 
 const REPORTS_DIR = path.resolve(__dirname, '../../reports');
 const CUCUMBER_JSON_PATH = path.join(REPORTS_DIR, 'cucumber-report.json');
+const PUBLISHABLE_REPORT_PATH = path.join(REPORTS_DIR, 'index.html');
 
 function pad(n: number, width = 2): string {
   return String(n).padStart(width, '0');
@@ -122,11 +123,15 @@ function main(): void {
   fs.mkdirSync(REPORTS_DIR, { recursive: true });
   const outputPath = uniqueOutputPath(`Report-${formatUtcTimestamp(new Date())}`);
   fs.writeFileSync(outputPath, themed, 'utf8');
+  fs.writeFileSync(PUBLISHABLE_REPORT_PATH, themed, 'utf8');
 
   const passed = results.filter((r) => r.status === 'passed').length;
   const failed = results.filter((r) => r.status === 'failed').length;
   const skipped = results.filter((r) => r.status === 'skipped').length;
-  console.log(`Report written to ${outputPath} (${passed} passed, ${failed} failed, ${skipped} skipped)`);
+  console.log(
+    `Report written to ${outputPath} and ${PUBLISHABLE_REPORT_PATH} ` +
+      `(${passed} passed, ${failed} failed, ${skipped} skipped)`,
+  );
 }
 
 main();

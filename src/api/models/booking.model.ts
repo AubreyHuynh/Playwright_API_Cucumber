@@ -1,3 +1,5 @@
+import { QueryParams } from '../query-params/query-param.types';
+
 export interface BookingDates {
   checkin: string;
   checkout: string;
@@ -13,6 +15,16 @@ export interface Booking {
 }
 
 export type CreateBookingRequest = Booking;
+
+/**
+ * Negative create-booking scenarios deliberately send malformed payloads to
+ * document Restful Booker's behavior. Keep that input shape separate from the
+ * valid `Booking` contract so response models and positive test data remain
+ * strongly typed.
+ */
+export type InvalidCreateBookingRequest = Partial<Record<keyof Booking, unknown>>;
+
+export type CreateBookingPayload = CreateBookingRequest | InvalidCreateBookingRequest;
 
 export interface CreateBookingResponse {
   bookingid: number;
@@ -42,9 +54,9 @@ export interface BookingIdResponse {
   bookingid: number;
 }
 
-export interface BookingFilter {
+export type BookingFilter = QueryParams & {
   firstname?: string;
   lastname?: string;
   checkin?: string;
   checkout?: string;
-}
+};

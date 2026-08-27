@@ -7,7 +7,7 @@ import { HealthService } from '../api/services/health.service';
 import { TokenManager } from '../core/token-manager';
 import { ApiResponse } from '../core/api-response';
 import { AuthRequest, AuthResponse } from '../api/models/auth.model';
-import { Booking, CreateBookingRequest } from '../api/models/booking.model';
+import { Booking, CreateBookingPayload, CreateBookingRequest } from '../api/models/booking.model';
 
 /**
  * Per-scenario state container. Cucumber constructs a fresh World for every
@@ -32,7 +32,7 @@ export class ApiWorld extends World {
   response?: ApiResponse<unknown>;
   authRequest?: Partial<AuthRequest>;
   authResponse?: ApiResponse<AuthResponse>;
-  bookingRequest?: CreateBookingRequest;
+  bookingRequest?: CreateBookingPayload;
   /** Latest known state of the booking under test. */
   booking?: Booking;
   /** State of the booking as it was created, kept so update scenarios can prove what did *not* change. */
@@ -79,11 +79,21 @@ export class ApiWorld extends World {
     return this.originalBooking;
   }
 
-  requireBookingRequest(): CreateBookingRequest {
+  requireBookingRequest(): CreateBookingPayload {
     if (!this.bookingRequest) {
       throw new Error('No booking payload is available. A Given step must prepare booking data first.');
     }
     return this.bookingRequest;
+  }
+
+  requireValidBookingRequest(): CreateBookingRequest {
+    const request = this.requireBookingRequest();
+    if (!isCreateBookingRequest(request)) {
+      throw new Error(
+        'The current booking payload is intentionally malformed and cannot be compared as a valid booking.',
+      );
+    }
+    return request;
   }
 
   /** Registers a booking for automatic cleanup in the After hook. */
@@ -98,3 +108,23 @@ export class ApiWorld extends World {
 }
 
 setWorldConstructor(ApiWorld);
+
+function isCreateBookingRequest(value: CreateBookingPayload): value is CreateBookingRequest {
+  if (value === null || typeof value !== 'object') {
+    return false;
+  }
+
+  const candidate = value as Record<string, unknown>;
+  const bookingdates = candidate.bookingdates as Record<string, unknown> | undefined;
+
+  return (
+    typeof candidate.firstname === 'string' &&
+    typeof candidate.lastname === 'string' &&
+    typeof candidate.totalprice === 'number' &&
+    typeof candidate.depositpaid === 'boolean' &&
+    bookingdates !== undefined &&
+    typeof bookingdates.checkin === 'string' &&
+    typeof bookingdates.checkout === 'string' &&
+    (candidate.additionalneeds === undefined || typeof candidate.additionalneeds === 'string')
+  );
+}

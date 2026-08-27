@@ -1,16 +1,11 @@
 import { Given, When, Then } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
 import { BookingFactory } from '../../data/booking.factory';
-import {
-  CreateBookingRequest,
-  CreateBookingWithDiscardedPriceResponse,
-} from '../../api/models/booking.model';
-import {
-  createBookingResponseSchema,
-  createBookingWithDiscardedPriceResponseSchema,
-} from '../../api/schemas/booking.schema';
+import { CreateBookingWithDiscardedPriceResponse } from '../../api/models/booking.model';
+import { createBookingWithDiscardedPriceResponseSchema } from '../../api/schemas/booking.schema';
 import { expectStatus, expectSchema, expectBookingToMatch } from '../../core/assertions';
 import { ApiWorld } from '../../world/api-world';
+import { recordCreatedBooking } from './booking-common.steps';
 
 Given('I have valid booking information', function (this: ApiWorld) {
   this.bookingRequest = BookingFactory.createValidBooking();
@@ -29,17 +24,17 @@ Given('I have valid booking information without additional needs', function (thi
 
 Given('I have booking information with a non-numeric total price', function (this: ApiWorld) {
   const booking = BookingFactory.createValidBooking();
-  this.bookingRequest = { ...booking, totalprice: 'not-a-number' } as unknown as CreateBookingRequest;
+  this.bookingRequest = { ...booking, totalprice: 'not-a-number' };
 });
 
 Given('I have booking information missing the firstname field', function (this: ApiWorld) {
   const booking: Record<string, unknown> = { ...BookingFactory.createValidBooking() };
   delete booking.firstname;
-  this.bookingRequest = booking as unknown as CreateBookingRequest;
+  this.bookingRequest = booking;
 });
 
 Given('I have an empty booking request', function (this: ApiWorld) {
-  this.bookingRequest = {} as CreateBookingRequest;
+  this.bookingRequest = {};
 });
 
 When('I create the booking', async function (this: ApiWorld) {
@@ -47,18 +42,11 @@ When('I create the booking', async function (this: ApiWorld) {
 });
 
 Then('the booking should be created successfully', function (this: ApiWorld) {
-  const response = this.requireResponse();
-  expectStatus(response, 200);
-
-  const body = expectSchema(createBookingResponseSchema, response.body);
-  this.bookingId = body.bookingid;
-  this.booking = body.booking;
-  this.originalBooking = body.booking;
-  this.trackBooking(body.bookingid);
+  recordCreatedBooking(this, this.requireResponse());
 });
 
 Then('the created booking should contain the submitted information', function (this: ApiWorld) {
-  expectBookingToMatch(this.requireBooking(), this.requireBookingRequest());
+  expectBookingToMatch(this.requireBooking(), this.requireValidBookingRequest());
 });
 
 Then('the created booking should not have additional needs', function (this: ApiWorld) {

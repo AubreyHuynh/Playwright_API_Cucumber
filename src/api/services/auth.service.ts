@@ -5,6 +5,7 @@ import { AuthenticationError } from '../../core/errors';
 import { Endpoints } from '../endpoints/endpoints';
 import { AuthRequest, AuthResponse } from '../models/auth.model';
 import { config } from '../../config/config';
+import { maskSensitive } from '../../utils/sanitizer';
 
 export class AuthService {
   constructor(private readonly apiClient: ApiClient) {}
@@ -33,7 +34,7 @@ export class AuthService {
     if (response.status !== 200 || !response.body?.token) {
       throw new AuthenticationError(
         `Failed to obtain an auth token using configured credentials. ` +
-          `Status: ${response.status}, Body: ${JSON.stringify(response.body)}`,
+          `Status: ${response.status}, Body: ${JSON.stringify(maskSensitive(response.body))}`,
       );
     }
 
