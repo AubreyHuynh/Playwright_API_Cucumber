@@ -1,6 +1,8 @@
 import { Given } from '@cucumber/cucumber';
 import { BookingFactory } from '../../data/booking.factory';
+import { Booking, CreateBookingResponse } from '../../api/models/booking.model';
 import { createBookingResponseSchema } from '../../api/schemas/booking.schema';
+import { ApiResponse } from '../../core/api-response';
 import { expectStatus, expectSchema } from '../../core/assertions';
 import { ApiWorld } from '../../world/api-world';
 import { DELETE_SUCCESS_STATUS } from '../../api/api.constants';
@@ -15,17 +17,7 @@ import { DELETE_SUCCESS_STATUS } from '../../api/api.constants';
  * surfacing later as a confusing assertion failure in the Then.
  */
 Given('a booking exists', async function (this: ApiWorld) {
-  const payload = BookingFactory.createValidBooking();
-  const response = await this.bookingService.createBooking(payload);
-
-  expectStatus(response, 200);
-  const body = expectSchema(createBookingResponseSchema, response.body);
-
-  this.bookingId = body.bookingid;
-  this.booking = body.booking;
-  this.originalBooking = body.booking;
-  this.bookingRequest = payload;
-  this.trackBooking(body.bookingid);
+  await createTrackedBooking(this, BookingFactory.createValidBooking());
 });
 
 /**
@@ -50,3 +42,42 @@ Given('a booking ID that does not exist', async function (this: ApiWorld) {
 Given('an invalid, non-numeric booking ID', function (this: ApiWorld) {
   this.bookingId = 'not-a-valid-id';
 });
+
+/**
+ * Creates a booking via the API and records it on the World, so steps that
+ * merely need "some booking to exist" (here, and in get-booking-ids) don't
+ * each re-implement the create-and-record sequence.
+ */
+export async function createTrackedBooking(
+  world: ApiWorld,
+  payload: Booking,
+): Promise<CreateBookingResponse> {
+  const response = await world.bookingService.createBooking(payload);
+  return recordCreatedBooking(world, response, payload);
+}
+
+/**
+ * Validates a create-booking response (status + schema) and records the
+ * result on the World — the same bookkeeping a successful "When I create the
+ * booking" step needs. `payload` is only supplied when the caller has one to
+ * remember (e.g. `createTrackedBooking` above); the "booking created
+ * successfully" Then step already has it recorded from the preceding Given.
+ */
+export function recordCreatedBooking(
+  world: ApiWorld,
+  response: ApiResponse<unknown>,
+  payload?: Booking,
+): CreateBookingResponse {
+  expectStatus(response, 200);
+  const body = expectSchema(createBookingResponseSchema, response.body);
+
+  world.bookingId = body.bookingid;
+  world.booking = body.booking;
+  world.originalBooking = body.booking;
+  if (payload) {
+    world.bookingRequest = payload;
+  }
+  world.trackBooking(body.bookingid);
+
+  return body;
+}

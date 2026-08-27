@@ -1,3 +1,5 @@
+import { QueryParams } from '../query-params/query-param.types';
+
 export interface BookingDates {
   checkin: string;
   checkout: string;
@@ -52,9 +54,9 @@ export interface BookingIdResponse {
   bookingid: number;
 }
 
-export interface BookingFilter {
+export type BookingFilter = QueryParams & {
   firstname?: string;
   lastname?: string;
   checkin?: string;
   checkout?: string;
-}
+};

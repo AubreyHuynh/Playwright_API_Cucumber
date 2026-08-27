@@ -32,7 +32,7 @@ export class BookingService {
   async getBookingIds(filter?: BookingFilter): Promise<ApiResponse<BookingIdResponse[]>> {
     return this.apiClient.get<BookingIdResponse[]>(Endpoints.bookings, {
       headers: HeaderFactory.defaultHeaders(),
-      params: filter as Record<string, string | number | boolean | undefined> | undefined,
+      params: filter,
     });
   }
 

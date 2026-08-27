@@ -2,12 +2,10 @@ import { Given, When, Then } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
 import { BookingFactory } from '../../data/booking.factory';
 import { CreateBookingWithDiscardedPriceResponse } from '../../api/models/booking.model';
-import {
-  createBookingResponseSchema,
-  createBookingWithDiscardedPriceResponseSchema,
-} from '../../api/schemas/booking.schema';
+import { createBookingWithDiscardedPriceResponseSchema } from '../../api/schemas/booking.schema';
 import { expectStatus, expectSchema, expectBookingToMatch } from '../../core/assertions';
 import { ApiWorld } from '../../world/api-world';
+import { recordCreatedBooking } from './booking-common.steps';
 
 Given('I have valid booking information', function (this: ApiWorld) {
   this.bookingRequest = BookingFactory.createValidBooking();
@@ -44,14 +42,7 @@ When('I create the booking', async function (this: ApiWorld) {
 });
 
 Then('the booking should be created successfully', function (this: ApiWorld) {
-  const response = this.requireResponse();
-  expectStatus(response, 200);
-
-  const body = expectSchema(createBookingResponseSchema, response.body);
-  this.bookingId = body.bookingid;
-  this.booking = body.booking;
-  this.originalBooking = body.booking;
-  this.trackBooking(body.bookingid);
+  recordCreatedBooking(this, this.requireResponse());
 });
 
 Then('the created booking should contain the submitted information', function (this: ApiWorld) {

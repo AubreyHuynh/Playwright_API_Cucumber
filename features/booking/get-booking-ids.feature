@@ -28,6 +28,15 @@ Feature: Search booking IDs
     When I search for booking IDs with firstname "Delta" and lastname "Foxtrot"
     Then the response should include the booking I created
 
+  @regression
+  Scenario: Filter booking IDs with Postman-style query parameters
+    Given a booking exists with firstname "Postman" and lastname "Query"
+    When I search for booking IDs with query parameters
+      | key       | value                 | enabled |
+      | firstname | {{booking.firstname}} | true    |
+      | lastname  | Wrong                 | false   |
+    Then the response should include the booking I created
+
   # Restful Booker's checkin filter is a known quirk: it does not match
   # bookings that were created with that exact checkin date. This scenario
   # documents the actual (broken) behavior rather than an idealized one.

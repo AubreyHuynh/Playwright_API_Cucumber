@@ -16,6 +16,8 @@
     "test:parallel": "cucumber-js --profile parallel",
     "test:auth": "cucumber-js --tags \"@auth\"",
     "test:booking": "cucumber-js --tags \"@booking\"",
+    "test:unit": "node --test -r ts-node/register src/**/*.test.ts",
+    "report:demo": "cucumber-js --profile report-demo || npm run report",
     "report": "ts-node --transpile-only src/reporting/generate-smart-report.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -23,7 +25,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "security:scan": "secretlint \"**/*\"",
-    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run security:scan && npm test",
+    "verify": "npm run typecheck && npm run lint && npm run format:check && npm run security:scan && npm run test:unit && npm test",
     "prepare": "husky"
   },
   "devDependencies": {
